@@ -2,6 +2,7 @@ import type * as Phaser from "phaser";
 import { BALL } from "@teenis2/shared";
 import { COLORS } from "../theme.ts";
 import type { CourtCamera } from "./camera.ts";
+import { queueImage } from "./loader.ts";
 
 const KEY = "ballon";
 
@@ -11,8 +12,8 @@ export class BallView {
   private readonly shadow: Phaser.GameObjects.Ellipse;
   private readonly size: number;
 
-  static preload(scene: Phaser.Scene): void {
-    scene.load.image(KEY, `sprites/${KEY}.webp`);
+  static queue(scene: Phaser.Scene): void {
+    queueImage(scene, KEY, `sprites/${KEY}.webp`);
   }
 
   constructor(scene: Phaser.Scene) {

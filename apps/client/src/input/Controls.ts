@@ -2,6 +2,7 @@ import * as Phaser from "phaser";
 import { AIM } from "@teenis2/shared";
 import type { Aim, PlayerInput } from "@teenis2/shared";
 import type { CourtCamera } from "../view/camera.ts";
+import { queueImage } from "../view/loader.ts";
 import { WORLD_VIEW, onScreen } from "../view/screen.ts";
 
 const STICK_RADIUS = 110;
@@ -38,10 +39,10 @@ export class Controls {
   private shot: { until: number; aim: Aim | null } | null = null;
   private readonly keys: Record<string, Phaser.Input.Keyboard.Key> | undefined;
 
-  static preload(scene: Phaser.Scene): void {
-    for (const key of ["stick", "knob", "saut", "chaussure", "jump", "shoot", "lever"]) {
-      scene.load.image(key, `sprites/${key}.webp`);
-    }
+  static readonly IMAGES = ["stick", "knob", "saut", "chaussure", "jump", "shoot", "lever"];
+
+  static queue(scene: Phaser.Scene): void {
+    for (const key of Controls.IMAGES) queueImage(scene, key, `sprites/${key}.webp`);
   }
 
   constructor(private readonly scene: Phaser.Scene, private readonly camera: CourtCamera) {

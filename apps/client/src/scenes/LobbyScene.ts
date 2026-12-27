@@ -1,16 +1,18 @@
 import * as Phaser from "phaser";
-import { DEFAULT_SKIN, otherSide } from "@teenis2/shared";
+import { otherSide } from "@teenis2/shared";
 import type { Side } from "@teenis2/shared";
 import { GameAudio } from "../audio/GameAudio.ts";
 import { OnlineSession, forgetMatch } from "../online/OnlineSession.ts";
 import { shareInvite } from "../online/share.ts";
 import { COLORS, textStyle } from "../theme.ts";
-import { PlayerView } from "../view/PlayerView.ts";
+import { PortraitView } from "../view/PortraitView.ts";
 import { addButton, addMenuButton, addSoundButton } from "../view/button.ts";
 import { addCourt, dimCourt } from "../view/court.ts";
-import { chosenMap, isMapReady, loadMap } from "../view/maps.ts";
+import { isSettled, startLoading } from "../view/loader.ts";
+import { chosenMap, isMapReady, queueMap } from "../view/maps.ts";
+import { isMatchReady, queueMatch } from "../view/packs.ts";
 import { WORLD_VIEW } from "../view/screen.ts";
-import { areOnlineSkinsReady, equippedSkin, loadOnlineSkins } from "../view/skins.ts";
+import { SKINS, equippedSkin, isSkinReady, queueSkin, rivalSkin } from "../view/skins.ts";
 import type { MatchData } from "./MatchScene.ts";
 
 export interface LobbyData {
@@ -29,7 +31,7 @@ export class LobbyScene extends Phaser.Scene {
   private session: OnlineSession | null = null;
   /** Repère de la dernière tentative : une réponse tardive est ignorée. */
   private attempt: object | null = null;
-  private players!: [PlayerView, PlayerView];
+  private portraits!: [PortraitView, PortraitView];
   private title!: Phaser.GameObjects.Text;
   private code!: Phaser.GameObjects.Text;
   private hint!: Phaser.GameObjects.Text;
@@ -64,11 +66,14 @@ export class LobbyScene extends Phaser.Scene {
     });
     // L'hôte joue en orange, son invité en bleu.
     const mySide: Side = this.matchId ? 1 : 0;
-    this.players = [
-      new PlayerView(this, mySide, equippedSkin(), "face"),
-      new PlayerView(this, otherSide(mySide), DEFAULT_SKIN, "face"),
+    this.portraits = [
+      new PortraitView(this, mySide, equippedSkin()), new PortraitView(this, otherSide(mySide), rivalSkin()),
     ];
-    loadOnlineSkins(this);
+    // La tenue de l'ami n'est connue qu'à son arrivée : on prépare toutes celles qu'il peut porter.
+    queueMatch(this);
+    queueSkin(this, equippedSkin(), mySide, "dos");
+    for (const { id } of SKINS) queueSkin(this, id, otherSide(mySide), "face");
+    startLoading(this);
     this.title = this.add.text(CENTER, 290, "", textStyle(66)).setOrigin(0.5).setDepth(500);
     this.code = this.add.text(CENTER, 460, "", textStyle(230)).setOrigin(0.5).setDepth(500);
     this.hint = this.add.text(CENTER, 1500, "", textStyle(48)).setOrigin(0.5).setDepth(500)
@@ -77,19 +82,20 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   override update(time: number, deltaMs: number): void {
-    this.players.forEach((player, index) =>
-      player.pose(CENTER + (index === 0 ? -210 : 210), 1130, 2.45, deltaMs / 1000));
+    this.portraits.forEach((portrait, index) =>
+      portrait.update(CENTER + (index === 0 ? -210 : 210), 1130, 465, deltaMs / 1000));
     const { session } = this;
     if (!session) return;
     const { map } = session;
     if (session.status && this.requestedMap !== map) {
       this.requestedMap = map;
-      loadMap(this, map, () => {});
+      queueMap(this, map);
+      startLoading(this);
     }
     if (session.match) {
       this.readyAt ??= time;
-      const isReady = isMapReady(this, map) && areOnlineSkinsReady(this);
-      if (!isReady && time - this.readyAt < MAP_WAIT) return;
+      if (!isSettled(this, () => isMatchReady(this))) return;
+      if (!this.isDressed(session) && time - this.readyAt < MAP_WAIT) return;
       this.scene.start("Match", { online: session, map } satisfies MatchData);
     } else if (session.connection === "closed" || session.status?.phase === "left") {
       session.leave();
@@ -100,6 +106,13 @@ export class LobbyScene extends Phaser.Scene {
     } else if (session.status) {
       this.title.setText("En attente de ton ami…");
     }
+  }
+
+  /** Vrai quand la map et les tenues du match peuvent s'afficher. */
+  private isDressed({ side, status, map }: OnlineSession): boolean {
+    const rival = otherSide(side);
+    return isMapReady(this, map) && isSkinReady(this, equippedSkin(), side, "dos") &&
+      (!status || isSkinReady(this, status.skins[rival], rival, "face"));
   }
 
   private async connect(): Promise<void> {

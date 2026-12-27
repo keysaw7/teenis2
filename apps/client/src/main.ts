@@ -8,6 +8,7 @@ import { MatchScene } from "./scenes/MatchScene.ts";
 import { MenuScene } from "./scenes/MenuScene.ts";
 import { SkinsScene } from "./scenes/SkinsScene.ts";
 import { DISPLAY_FONT, FONT } from "./theme.ts";
+import { LoaderScene } from "./view/loader.ts";
 import { fillScreen, gameSize } from "./view/screen.ts";
 
 // Phaser dessine les textes une fois pour toutes : les polices doivent être prêtes avant.
@@ -29,7 +30,7 @@ const game = new Phaser.Game({
   },
   // Joystick, saut et tir en même temps, plus un doigt de marge.
   input: { activePointers: 4 },
-  scene: [MenuScene, JoinScene, LobbyScene, SkinsScene, MapsScene, MatchScene],
+  scene: [new LoaderScene("Menu"), MenuScene, JoinScene, LobbyScene, SkinsScene, MapsScene, MatchScene],
 });
 
 fillScreen(game, parent);

@@ -1,6 +1,7 @@
 import type * as Phaser from "phaser";
 import { GameAudio } from "../audio/GameAudio.ts";
 import { COLORS, displayStyle } from "../theme.ts";
+import { queueImage } from "./loader.ts";
 import { onScreen } from "./screen.ts";
 import { drawSlab } from "./slab.ts";
 
@@ -10,9 +11,9 @@ interface ButtonOptions {
   font?: number;
 }
 
-export function preloadButtons(scene: Phaser.Scene): void {
+export function queueButtons(scene: Phaser.Scene): void {
   for (const key of ["audio", "son", "muet"]) {
-    scene.load.image(key, `sprites/${key}.webp`);
+    queueImage(scene, key, `sprites/${key}.webp`);
   }
 }
 

@@ -1,5 +1,5 @@
 import * as Phaser from "phaser";
-import { BALL, DEFAULT_SKIN, attackDir, canLift, otherSide } from "@teenis2/shared";
+import { BALL, attackDir, canLift, otherSide } from "@teenis2/shared";
 import type { GameEvent, GameState, Side } from "@teenis2/shared";
 import { GameAudio } from "../audio/GameAudio.ts";
 import { Controls } from "../input/Controls.ts";
@@ -13,13 +13,15 @@ import { Hud } from "../view/Hud.ts";
 import { AimMarker, LandingMarker } from "../view/LandingMarker.ts";
 import { PlayerView } from "../view/PlayerView.ts";
 import type { Reaction } from "../view/PlayerView.ts";
+import { PortraitView } from "../view/PortraitView.ts";
 import { addButton, addMenuButton, addSoundButton } from "../view/button.ts";
 import { CourtCamera } from "../view/camera.ts";
-import { addCourt, addNet, dimCourt } from "../view/court.ts";
+import { addCourt, dimCourt } from "../view/court.ts";
 import { Effects } from "../view/Effects.ts";
-import { isMapReady, loadMap, mapTexture } from "../view/maps.ts";
+import { whenLoaded } from "../view/loader.ts";
+import { isMapReady, queueMap } from "../view/maps.ts";
 import { WORLD_VIEW } from "../view/screen.ts";
-import { equippedSkin } from "../view/skins.ts";
+import { equippedSkin, rivalSkin } from "../view/skins.ts";
 
 const CENTER = WORLD_VIEW.width / 2;
 /** Écart affiché entre le serveur et son ballon : sinon son corps le cache. */
@@ -40,7 +42,7 @@ export class MatchScene extends Phaser.Scene {
   private effects!: Effects;
   private map!: string;
   private skins!: [string, string];
-  private podium: PlayerView[] = [];
+  private podium: PortraitView[] = [];
   private ballAngle = 0;
   private serveOffset = 0;
 
@@ -66,7 +68,7 @@ export class MatchScene extends Phaser.Scene {
     this.drawMap();
     this.marker = new LandingMarker(this, this.camera);
     this.aimMarker = new AimMarker(this, this.camera);
-    this.skins = [...(this.online?.status?.skins ?? [equippedSkin(), DEFAULT_SKIN])];
+    this.skins = [...(this.online?.status?.skins ?? [equippedSkin(), rivalSkin()])];
     // On se voit de dos, en bas de l'écran ; l'adversaire est en face.
     const player = (side: Side) =>
       new PlayerView(this, side, this.skins[side], side === mySide ? "dos" : "face");
@@ -82,16 +84,12 @@ export class MatchScene extends Phaser.Scene {
 
   private drawMap(): void {
     const { map } = this;
-    const decor = addCourt(this, map);
-    const net = addNet(this, map);
+    const court = addCourt(this, map);
+    court.addNet();
     if (isMapReady(this, map)) return;
     // Connexion lente : le match commence dans le stade, puis la map prend sa place.
-    loadMap(this, map, () => {
-      if (!isMapReady(this, map)) return;
-      decor.setTexture(mapTexture(this, map, "decor"));
-      net.setTexture(mapTexture(this, map, "filet"));
-      this.audio.enter("match", map);
-    });
+    queueMap(this, map);
+    whenLoaded(this, () => isMapReady(this, map), () => court.setMap(map));
   }
 
   override update(_time: number, deltaMs: number): void {
@@ -111,8 +109,8 @@ export class MatchScene extends Phaser.Scene {
     if (official.phase === "finished") {
       this.finish();
       const { mySide } = this.match;
-      this.podium.forEach((player, index) => player.pose(
-        CENTER + (index === 0 ? -210 : 210), 1190, 2.3, delta,
+      this.podium.forEach((portrait, index) => portrait.update(
+        CENTER + (index === 0 ? -210 : 210), 1190, 437, delta,
         reactionOf(official, index === 0 ? mySide : otherSide(mySide)),
       ));
       this.hud.update(official);
@@ -158,14 +156,14 @@ export class MatchScene extends Phaser.Scene {
     this.audio.onMatchEvent(event, this.match.mySide);
     switch (event.type) {
       case "kick": {
-        this.players[event.side].showKickContact();
+        this.players[event.side].showContact(event.x, event.y, event.z);
         this.effects.shot(event.shot, event.x, event.y, event.z);
         if (event.shot === "smash") this.cameras.main.shake(160, 0.006);
         if (event.shot === "bicycle") this.cameras.main.shake(260, 0.011);
         break;
       }
       case "lift": {
-        this.players[event.side].showKickContact();
+        this.players[event.side].showContact(event.x, event.y, event.z);
         this.effects.shot("lift", event.x, event.y, event.z);
         break;
       }
@@ -187,7 +185,7 @@ export class MatchScene extends Phaser.Scene {
     dimCourt(this, COLORS.ink, 0.5, 390);
     const { mySide } = this.match;
     this.podium = [mySide, otherSide(mySide)].map((side) =>
-      new PlayerView(this, side, this.skins[side], "face"));
+      new PortraitView(this, side, this.skins[side]));
     addButton(this, CENTER, 1380, "REJOUER", COLORS.primary, () => {
       if (this.online) this.online.askRematch();
       else this.scene.restart({ online: null, map: this.map } satisfies MatchData);

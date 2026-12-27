@@ -1,16 +1,33 @@
 # Assets
 
-Les persos et les décors actuels sont **provisoires** : dessins simples, aux bons formats. Pour les remplacer,
-garder le même nom, la même taille et les mêmes repères : aucun code à changer.
-Tout est dans `apps/client/public/sprites/`, en WebP.
+Les persos, les terrains, les icônes de l’app et les sons de Teenis 2 sont définitifs.
+
+Les originaux sont dans `art/`. Le jeu n'utilise pas ces fichiers directement : `tools/assets.py` en tire des
+images plus légères, dans `apps/client/public/sprites/`. Après avoir changé un original, relancer cet outil
+(mode d'emploi en tête du fichier) et ne pas retoucher ses sorties à la main.
+
+| Original | Sorties dans le jeu |
+|---|---|
+| `art/persos/<tenue>-<couleur>-<dos\|face>.webp` | Planche sans vide et son plan `<tenue>-<dos\|face>.json` ; `-pose.webp`, grandes images des menus |
+| `art/terrains/<map>-decor.webp` | `-fond.webp`, le panorama ; `-objet.webp`, l'objet posé autour du court |
+| `art/sons/ambiance-….mp3` | Boucle corrigée |
+
+Le court, ses lignes et le sol sont dessinés par `view/court.ts`, pour remplir tous les écrans. Leurs couleurs
+sont dans `view/maps.ts`. Les autres images (filets, aperçus, boutons, effets) sont utilisées telles quelles.
 
 Style : dessin animé net, contour épais bleu nuit `#0a0e1e`, orange `#ff7c0e` et bleu `#1a86ff`.
 La caméra est derrière le joueur du bas et regarde le court d'en haut, inclinée.
 
-## Persos : `skins/<tenue>-<orange|bleu>-<dos|face>.webp`
+## Persos : `art/persos/<tenue>-<orange|bleu>-<dos|face>.webp`
 
-Tenues : `classic`, `eclipse`, `retro`, `volt`, soit 16 planches transparentes de 2560 × 1600.
+Tenues du jeu : `classic` et `retro`. `eclipse` et `volt` sont gardées dans `art/` mais masquées, car leur dessin
+n'est pas au même niveau. Planches transparentes de 2560 × 1600.
 Même perso et même dessin dans les deux couleurs, seule la couleur d'équipe change.
+
+Classic et Retro reprennent les personnages de Teenis. Classic porte un bandeau et un maillot
+à col en V. Retro porte une queue de cheval et un maillot à bandes. En position d’attente,
+le joueur lointain regarde le bas de l’écran de face et le joueur proche regarde le haut du
+court de dos. Les appuis et les frappes animent la silhouette autour de cet axe de jeu.
 
 - 8 colonnes × 5 lignes, cases de 320 × 320. Milieu des pieds au point (160, 290) de la case.
   Perso debout : 250 px de haut. Rien ne doit toucher le bord d'une case.
@@ -33,34 +50,39 @@ Même perso et même dessin dans les deux couleurs, seule la couleur d'équipe c
 | 37 | Saut, descente | |
 | 38 et 39 | Déception | Mains sur la tête, puis tête basse |
 
-`skins/apercus.webp` : 1280 × 640, 4 colonnes (tenues dans l'ordre ci-dessus), 2 lignes (orange, bleu),
-la case 0 de chaque planche de face.
+L'outil réduit les cases 8 et 12, dessinées trop grandes, et remplace quelques cases de course (`RUN`) pour que
+les jambes et la coiffure s'enchaînent bien. Au contact, le jeu cale le pied ou la tête sur le ballon :
+les points à respecter sont dans `CONTACTS` (`view/PlayerView.ts`). Il fait aussi tourner le corps pendant la retournée.
 
-## Décors : `maps/<map>-…`
+## Décors
 
 Maps : `stade`, `plage`, `toits`, `jungle`, `banquise`, `espace`.
 
-**`<map>-decor.webp`**, 1380 × 2592, opaque : tout le décor, le court et ses lignes, sans le filet.
-Les bords sont coupés selon le téléphone : garder l'important entre x = 150 et 1230, y = 376 et 2216.
-Le bas (y > 1880) passe sous les boutons : sol simple, sans détail.
-
-Lignes du court dans l'image, à respecter au pixel près :
-
-| Ligne | y | x gauche | x droite |
-|---|---|---|---|
-| Fond adverse | 706 | 413 | 967 |
-| Service adverse | 867 | 389 | 991 |
-| Pied du filet | 1098 | 353 | 1027 |
-| Service proche | 1389 | 309 | 1071 |
-| Fond proche | 1706 | 261 | 1119 |
-
-Les côtés sont des droites. La ligne centrale (x = 690) relie les deux lignes de service.
+**`art/terrains/<map>-decor.webp`**, 1380 × 2592, opaque : tout le décor, sans le filet. Le jeu en garde le
+panorama (y < 676) et un objet (`PROP` dans l'outil).
 
 **`<map>-filet.webp`**, 760 × 240, transparent : filet et poteaux. Pied du filet à y = 210, centré sur x = 380,
 92 px de haut, poteaux à x = 19 et 741. On doit bien voir le ballon et l'adversaire au travers.
 
 **`<map>-apercu.webp`**, 490 × 350 : le court et le filet, pour l'écran de choix.
 
-## Repris de la version paysage
+Les six panoramas originaux ont été créés avec OpenAI ImageGen. Les filets sont dessinés par-dessus le terrain dans le jeu.
 
-Ballon, effets (`fx*`), joystick, boutons, icônes et sons (`docs/AUDIO.md`) sont définitifs.
+## Icônes de l’app
+
+Les PNG se trouvent dans `apps/client/public/`. L’icône représente une retournée du joueur
+Classic et un ballon. La composition de la version maskable est recentrée et réduite pour
+laisser une marge de recadrage.
+
+| Fichier | Dimensions |
+|---|---:|
+| `favicon.png` | 96 × 96 |
+| `apple-touch-icon.png` | 180 × 180 |
+| `icon-192.png` | 192 × 192 |
+| `icon-512.png` | 512 × 512 |
+| `icon-maskable-512.png` | 512 × 512 |
+
+## Sons et éléments d’interface
+
+Les 37 sons définitifs, leurs formats et leur provenance sont décrits dans [AUDIO.md](AUDIO.md).
+Le ballon, les effets (`fx*`), le joystick et les boutons sont les éléments d’origine.

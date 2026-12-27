@@ -1,12 +1,14 @@
 import * as Phaser from "phaser";
+import { queueSound } from "../view/loader.ts";
 import { ambienceKey } from "../view/maps.ts";
 import type { GameEvent, GameState, Side } from "@teenis2/shared";
 
 const VARIANTS = { kick: 3, smash: 2, head: 3, lift: 2, bicycle: 2, bounce: 3, step: 4 } as const;
 const CUES = ["net", "jump", "land", "point", "lost", "win", "lose", "click", "ooh", "cheer"] as const;
 const LOOPS = { menu: 0.21, match: 0.115, stands: 0.12 };
-/** Volume du fond sonore d'une map. */
+/** Volume du fond sonore d'une map. Les plus graves s'entendent moins sur un téléphone : on les monte. */
 const AMBIENCE = 0.12;
+const AMBIENCES: Record<string, number> = { toits: 0.16, espace: 0.17 };
 const PREFERENCE = "teenis2.sound";
 type Group = keyof typeof VARIANTS;
 const VOLUMES = { kick: 0.84, head: 0.84, smash: 0.95, bicycle: 0.95 } as const;
@@ -64,17 +66,21 @@ export class GameAudio {
     game.events.on(Phaser.Core.Events.BLUR, hide);
     game.events.on(Phaser.Core.Events.FOCUS, show);
     game.sound.on(Phaser.Sound.Events.UNLOCKED, show);
+    // Les musiques arrivent après le menu : elles démarrent dès qu'elles sont prêtes.
+    game.cache.audio.events.on("add", () => this.startLoops());
     game.events.once(Phaser.Core.Events.DESTROY, () => listeners.abort());
   }
 
-  preload(scene: Phaser.Scene): void {
-    const keys = [...CUES, ...Object.keys(LOOPS)];
+  queueEffects(scene: Phaser.Scene): void {
+    const keys: string[] = [...CUES];
     for (const [group, count] of Object.entries(VARIANTS)) {
       for (let i = 1; i <= count; i++) keys.push(`${group}-${i}`);
     }
-    for (const key of keys) {
-      if (!scene.cache.audio.exists(key)) scene.load.audio(key, `audio/${key}.mp3`);
-    }
+    for (const key of keys) queueSound(scene, key, `audio/${key}.mp3`);
+  }
+
+  queueLoop(scene: Phaser.Scene, loop: keyof typeof LOOPS): void {
+    queueSound(scene, loop, `audio/${loop}.mp3`);
   }
 
   get isEnabled(): boolean {
@@ -124,7 +130,8 @@ export class GameAudio {
     loop(this.mode, LOOPS[this.mode]);
     if (this.mode !== "match") return;
     const ambience = ambienceKey(this.map);
-    if (this.game.cache.audio.exists(ambience)) loop(ambience, AMBIENCE);
+    if (this.game.cache.audio.exists(ambience)) this.game.sound.removeByKey("stands");
+    if (this.game.cache.audio.exists(ambience)) loop(ambience, AMBIENCES[this.map] ?? AMBIENCE);
     else loop("stands", LOOPS.stands);
   }
 
@@ -157,7 +164,7 @@ export class GameAudio {
         break;
       case "finished":
         this.enter("finished");
-        this.play(event.winner === mySide ? "win" : "lose", 0.47);
+        this.play(event.winner === mySide ? "win" : "lose", 0.88);
         break;
     }
   }

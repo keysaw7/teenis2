@@ -3,7 +3,8 @@
 Tennis-ballon 1v1 pour téléphone, en portrait : on est toujours en bas de l'écran, face au filet.
 Jouer : https://teenis2.vercel.app (chaque push sur `main` met le site à jour).
 
-Vision, commandes et règles : [docs/VISION.md](docs/VISION.md). Visuels provisoires à remplacer : [docs/ASSETS.md](docs/ASSETS.md).
+Vision, commandes et règles : [docs/VISION.md](docs/VISION.md). Images et sons :
+[docs/ASSETS.md](docs/ASSETS.md), [docs/AUDIO.md](docs/AUDIO.md).
 
 ## Lancer
 
@@ -36,6 +37,17 @@ Clavier : flèches ou ZQSD pour bouger et viser, espace pour sauter ou lever un 
 - `apps/server` : serveur Colyseus qui fait tourner les matchs en ligne.
 
 - `infra` : mise en ligne du serveur de match (Docker et nginx sur le VPS).
+
+- `art`, `tools` : images et sons originaux, et l'outil qui prépare ceux du jeu.
+
+## Chargement
+
+Le menu n'attend que ses propres images (`view/packs.ts`). Le reste arrive ensuite en arrière-plan, et passe après
+ce qu'un écran demande (`view/loader.ts`). Un fichier de `public/` doit être demandé par ce chargeur : son adresse
+change avec son contenu.
+
+`sw.js` garde ensuite le jeu entier sur le téléphone : il s'ouvre presque instantanément, et sans réseau contre le
+bot. Avec du réseau, c'est toujours la dernière version en ligne qui s'ouvre. Il n'est actif que dans la version de production.
 
 ## Match en ligne
 

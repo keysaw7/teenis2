@@ -5,7 +5,9 @@ import { chooseLevel, chosenLevel, LEVEL_NAMES } from "../level.ts";
 import { COLORS, textStyle } from "../theme.ts";
 import { addMenuButton, addSoundButton } from "../view/button.ts";
 import { addCourt, dimCourt } from "../view/court.ts";
-import { chooseMap, chosenMap, loadMap, MAPS, preloadPreviews, previewKey } from "../view/maps.ts";
+import { chooseMap, arePreviewsReady, chosenMap, isMapReady, MAPS, previewKey, queueMap, queuePreviews } from "../view/maps.ts";
+import { whenLoaded } from "../view/loader.ts";
+import { areBotSkinsReady, isMatchReady, queueBotSkins, queueMatch } from "../view/packs.ts";
 import { WORLD_VIEW } from "../view/screen.ts";
 import { addTabs } from "../view/tabs.ts";
 import type { LobbyData } from "./LobbyScene.ts";
@@ -34,10 +36,6 @@ export class MapsScene extends Phaser.Scene {
     this.isLeaving = false;
   }
 
-  preload(): void {
-    preloadPreviews(this);
-  }
-
   create(): void {
     addCourt(this);
     dimCourt(this, COLORS.ink, 0.6);
@@ -54,6 +52,11 @@ export class MapsScene extends Phaser.Scene {
       addTabs(this, CENTER, 348, levels, chosenLevel(), chooseLevel);
     }
 
+    queuePreviews(this);
+    whenLoaded(this, () => arePreviewsReady(this), () => this.addCards(title));
+  }
+
+  private addCards(title: Phaser.GameObjects.Text): void {
     MAPS.forEach(({ id, name }, index) => {
       const column = index % CARD.columns;
       const row = Math.floor(index / CARD.columns);
@@ -81,9 +84,16 @@ export class MapsScene extends Phaser.Scene {
         GameAudio.forScene(this).click();
         chooseMap(id);
         title.setText("Chargement…");
-        loadMap(this, id, () => this.next(id));
+        queueMap(this, id);
+        queueMatch(this);
+        if (!this.isHost) queueBotSkins(this);
+        whenLoaded(this, () => this.isReady(id), () => this.next(id));
       });
     });
+  }
+
+  private isReady(map: string): boolean {
+    return isMapReady(this, map) && isMatchReady(this) && (this.isHost || areBotSkinsReady(this));
   }
 
   private next(map: string): void {

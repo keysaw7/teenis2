@@ -1,12 +1,29 @@
-import { attackDir } from "@teenis2/shared";
+import { COURT, attackDir } from "@teenis2/shared";
 import type { Side } from "@teenis2/shared";
 import { WORLD_VIEW } from "./screen.ts";
 
 /**
- * Caméra derrière le joueur, inclinée vers le filet. Tout l'affichage du terrain en découle :
- * `docs/ASSETS.md` donne les coordonnées à l'écran des lignes et du filet.
+ * Caméra derrière le joueur, inclinée vers le filet. Tout l'affichage du terrain en découle.
+ * `distance` : plus elle est grande, moins l'adversaire paraît petit.
+ * `zoom` : le joueur le plus proche doit tenir dans la largeur quand il court au bord.
  */
-const LENS = { distance: 3245, zoom: 1.02, vanishY: -1488, drop: 2210 } as const;
+const LENS = { distance: 4500, zoom: 1.117 } as const;
+/** Jusqu'où un joueur peut reculer derrière sa ligne de fond. */
+const REACH = COURT.halfLength + COURT.marginX;
+/** Place gardée pour le score et l'adversaire en haut, pour les boutons en bas. */
+const MARGIN = { top: 285, bottom: 330 } as const;
+
+const scaleAt = (depth: number) => LENS.distance / (LENS.distance + depth);
+/** Hauteur de la ligne d'horizon et étirement du court, selon l'écran. */
+const sight = { vanishY: 0, drop: 1 };
+
+/** Étire le court dans la hauteur libre : sur un écran plus haut, on voit le terrain de plus haut. */
+export function fitCamera({ top, bottom }: { top: number; bottom: number }): void {
+  const far = top + MARGIN.top;
+  const near = bottom - MARGIN.bottom;
+  sight.drop = (near - far) / (scaleAt(-REACH) - scaleAt(REACH));
+  sight.vanishY = far - sight.drop * scaleAt(REACH);
+}
 
 export interface ScreenPoint {
   x: number;
@@ -25,10 +42,10 @@ export class CourtCamera {
 
   /** Place un point du monde 3D (x longueur, y hauteur, z largeur) sur l'écran. */
   project(x: number, y: number, z: number): ScreenPoint {
-    const scale = LENS.distance / (LENS.distance + x * this.dir);
+    const scale = scaleAt(x * this.dir);
     return {
       x: WORLD_VIEW.width / 2 + z * this.dir * scale * LENS.zoom,
-      y: LENS.vanishY + LENS.drop * scale - y * scale * LENS.zoom,
+      y: sight.vanishY + sight.drop * scale - y * scale * LENS.zoom,
       scale: scale * LENS.zoom,
     };
   }

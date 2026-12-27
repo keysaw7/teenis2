@@ -1,23 +1,22 @@
 import * as Phaser from "phaser";
-import { DEFAULT_SKIN } from "@teenis2/shared";
 import { GameAudio } from "../audio/GameAudio.ts";
-import { Controls } from "../input/Controls.ts";
 import { invitedMatch } from "../online/OnlineSession.ts";
 import { COLORS } from "../theme.ts";
-import { Effects } from "../view/Effects.ts";
 import { BallView } from "../view/BallView.ts";
-import { PlayerView } from "../view/PlayerView.ts";
-import { addButton, addSoundButton, preloadButtons } from "../view/button.ts";
+import { PortraitView } from "../view/PortraitView.ts";
+import { addButton, addSoundButton } from "../view/button.ts";
 import { addCourt, dimCourt } from "../view/court.ts";
+import { onProgress, whenLoaded } from "../view/loader.ts";
 import { addLogo } from "../view/logo.ts";
-import { preloadDefaultMap, unloadMaps } from "../view/maps.ts";
+import { unloadMaps } from "../view/maps.ts";
+import { isMenuReady, prepareRest, queueMenu } from "../view/packs.ts";
 import { onScreen } from "../view/screen.ts";
-import { equippedSkin, preloadSkins, unloadSkins } from "../view/skins.ts";
+import { equippedSkin, rivalSkin, unloadSkins } from "../view/skins.ts";
 import type { LobbyData } from "./LobbyScene.ts";
 import type { MapsData } from "./MapsScene.ts";
 
 export class MenuScene extends Phaser.Scene {
-  private players: PlayerView[] = [];
+  private portraits: PortraitView[] = [];
   private ball!: BallView;
   private readonly stage = { x: 0, y: 0 };
 
@@ -25,27 +24,19 @@ export class MenuScene extends Phaser.Scene {
     super("Menu");
   }
 
-  preload(): void {
+  create(): void {
+    this.portraits = [];
     unloadSkins(this);
-    preloadSkins(this);
     unloadMaps(this);
-    // Tout le reste n'est chargé qu'au premier passage.
-    if (this.textures.exists("audio")) return;
     const bar = document.querySelector<HTMLProgressElement>("#loading progress");
-    this.load.on("progress", (value: number) => {
-      if (bar) bar.value = value;
-    });
-    GameAudio.forScene(this).preload(this);
-    preloadDefaultMap(this);
-    preloadButtons(this);
-    Effects.preload(this);
-    BallView.preload(this);
-    Controls.preload(this);
+    if (bar) onProgress(this, (value) => bar.value = value);
+    queueMenu(this);
+    whenLoaded(this, () => isMenuReady(this), () => this.show());
   }
 
-  create(): void {
+  private show(): void {
     document.getElementById("loading")?.remove();
-    this.players = [];
+    prepareRest(this);
     const matchId = invitedMatch();
     if (matchId) {
       this.scene.start("Lobby", { matchId } satisfies LobbyData);
@@ -56,10 +47,7 @@ export class MenuScene extends Phaser.Scene {
     addCourt(this);
     // Le décor passe en retrait : le nom du jeu et les boutons ressortent.
     dimCourt(this, COLORS.ink, 0.42);
-    this.players = [
-      new PlayerView(this, 0, equippedSkin(), "face"),
-      new PlayerView(this, 1, DEFAULT_SKIN, "face"),
-    ];
+    this.portraits = [new PortraitView(this, 0, equippedSkin()), new PortraitView(this, 1, rivalSkin())];
     this.ball = new BallView(this);
 
     const logo = addLogo(this).setDepth(500);
@@ -89,8 +77,8 @@ export class MenuScene extends Phaser.Scene {
 
   override update(_time: number, deltaMs: number): void {
     const { x, y } = this.stage;
-    this.players.forEach((player, side) =>
-      player.pose(x + (side === 0 ? -220 : 220), y, 2.45, deltaMs / 1000));
-    if (this.players.length > 0) this.ball.pose(x, y - 30, 2.2);
+    this.portraits.forEach((portrait, side) =>
+      portrait.update(x + (side === 0 ? -220 : 220), y, 465, deltaMs / 1000));
+    if (this.portraits.length > 0) this.ball.pose(x, y - 30, 2.2);
   }
 }
