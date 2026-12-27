@@ -8,7 +8,7 @@ import { MatchScene } from "./scenes/MatchScene.ts";
 import { MenuScene } from "./scenes/MenuScene.ts";
 import { SkinsScene } from "./scenes/SkinsScene.ts";
 import { DISPLAY_FONT, FONT } from "./theme.ts";
-import { fillScreen, fixInstalledHeight, gameSize } from "./view/screen.ts";
+import { fillScreen, gameSize } from "./view/screen.ts";
 
 // Phaser dessine les textes une fois pour toutes : les polices doivent être prêtes avant.
 // Si elles ne chargent pas, le jeu démarre avec la police du téléphone.
@@ -17,7 +17,6 @@ await Promise.all([
   document.fonts.load(`italic 900 40px ${DISPLAY_FONT}`),
 ]).catch(() => []);
 
-fixInstalledHeight();
 const parent = document.getElementById("game")!;
 const game = new Phaser.Game({
   type: Phaser.AUTO,

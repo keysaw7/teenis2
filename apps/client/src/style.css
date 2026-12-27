@@ -1,7 +1,7 @@
 html,
 body {
   margin: 0;
-  height: var(--app-height, 100%);
+  height: 100%;
   overflow: hidden;
   background: #15144f;
   overscroll-behavior: none;
@@ -11,11 +11,28 @@ body {
   -webkit-touch-callout: none;
 }
 
+/*
+ * App installée sur iPhone (iOS 26) : tant que la page est moins haute que l'écran, iOS lui retire la
+ * hauteur de la barre de l'heure et laisse une bande vide en bas, où rien ne peut s'afficher.
+ * Une page aussi haute que l'écran le reçoit en entier. Seule la page compte : agrandir le jeu ne sert à rien.
+ */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html {
+    height: auto;
+    min-height: min(100lvh, calc(100% + env(safe-area-inset-top)));
+  }
+
+  html,
+  body {
+    overflow: visible;
+  }
+}
+
 /* Tout l'écran, encoche comprise : les boutons sont placés pour l'éviter. */
 #screen {
   position: fixed;
   inset: 0;
-  height: var(--app-height, 100%);
+  height: 100%;
   overflow: hidden;
   container-type: size;
 }

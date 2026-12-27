@@ -26,24 +26,6 @@ export function gameSize(width: number, height: number): { width: number; height
   };
 }
 
-/**
- * App installée sur iPhone et tenue droite : iOS retire la barre de l'heure de la hauteur
- * annoncée, alors que l'app occupe tout l'écran. On rend au jeu la vraie hauteur.
- */
-export function fixInstalledHeight(): void {
-  if (!("standalone" in navigator) || navigator.standalone !== true) return;
-  const update = () => {
-    const missing = screen.height - innerHeight;
-    // Couché, ou en fenêtre sur iPad, les largeurs diffèrent : la hauteur annoncée est la bonne.
-    const isShort = innerWidth === screen.width && missing > 0 && missing < 100;
-    const { style } = document.documentElement;
-    if (isShort) style.setProperty("--app-height", `${screen.height}px`);
-    else style.removeProperty("--app-height");
-  };
-  update();
-  addEventListener("resize", update);
-}
-
 /** Garde le jeu à la taille de l'écran, y compris quand le téléphone tourne. */
 export function fillScreen(game: Phaser.Game, parent: HTMLElement): void {
   const fit = () => {
