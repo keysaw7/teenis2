@@ -104,9 +104,14 @@ Les six panoramas originaux ont été créés avec OpenAI ImageGen. Les filets s
 
 ## Icônes de l’app
 
-Les PNG se trouvent dans `apps/client/public/`. L’icône représente une retournée du joueur
-Classic et un ballon. La composition de la version maskable est recentrée et réduite pour
-laisser une marge de recadrage.
+Les PNG se trouvent dans `apps/client/public/`. Le favicon montre le ballon et une traînée
+orange sur fond transparent. Les icônes de la PWA et d’iOS reprennent le portrait de Classic
+en orange, avec le ballon au premier plan sur fond bleu. Le cadrage plus large de la version
+`maskable` garde le visage et le ballon lisibles sous un masque circulaire.
+
+Les illustrations ont été créées avec OpenAI ImageGen à partir du portrait HD et du ballon
+du jeu. Lors d’un remplacement, mettre à jour le paramètre `v` des icônes dans
+`apps/client/index.html` et `apps/client/public/manifest.webmanifest`.
 
 | Fichier | Dimensions |
 |---|---:|
