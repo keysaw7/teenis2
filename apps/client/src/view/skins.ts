@@ -3,10 +3,10 @@ import { DEFAULT_SKIN } from "@teenis2/shared";
 import type { Side } from "@teenis2/shared";
 import { queueAtlas, queueSheet } from "./loader.ts";
 
-/** Une tenue existe dans les deux couleurs : le camp choisit laquelle s'affiche. */
+/** Une tenue existe dans les deux couleurs : le camp choisit laquelle s'affiche. `shown` : celle du vestiaire. */
 export const SKINS = [
-  { id: "classic", name: "Classique", accent: 0xffae42 },
-  { id: "retro", name: "Rétro", accent: 0xffdca2 },
+  { id: "classic", name: "Classique", accent: 0xffae42, shown: 1 },
+  { id: "retro", name: "Rétro", accent: 0xffdca2, shown: 0 },
 ] as const;
 export type Skin = (typeof SKINS)[number]["id"];
 
