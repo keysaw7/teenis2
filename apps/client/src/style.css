@@ -1,0 +1,78 @@
+html,
+body {
+  margin: 0;
+  height: var(--app-height, 100%);
+  overflow: hidden;
+  background: #15144f;
+  overscroll-behavior: none;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Tout l'écran, encoche comprise : les boutons sont placés pour l'éviter. */
+#screen {
+  position: fixed;
+  inset: 0;
+  height: var(--app-height, 100%);
+  overflow: hidden;
+  container-type: size;
+}
+
+#stage,
+#game {
+  position: absolute;
+  inset: 0;
+}
+
+#game {
+  display: grid;
+  place-content: center;
+}
+
+/* Lu par `view/screen.ts`. */
+#safe-area {
+  position: absolute;
+  visibility: hidden;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+}
+
+/* Téléphone couché : le jeu reste à la verticale et remplit l'écran. */
+@media (orientation: landscape) and (pointer: coarse) and (max-height: 600px) {
+  #stage {
+    inset: 100% auto auto 0;
+    width: 100vh;
+    width: 100cqh;
+    height: 100vw;
+    height: 100cqw;
+    transform: rotate(-90deg);
+    transform-origin: 0 0;
+  }
+
+  /* L'encoche est alors sur un côté de l'écran, donc en haut ou en bas du jeu. */
+  #safe-area {
+    padding: env(safe-area-inset-left) 0 env(safe-area-inset-right);
+  }
+}
+
+#loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+  color: #fff;
+  font: 800 24px/1.3 system-ui, sans-serif;
+}
+
+#loading p {
+  margin: 0;
+}
+
+#loading progress {
+  width: min(280px, 60vw);
+  height: 14px;
+  accent-color: #ffa800;
+}

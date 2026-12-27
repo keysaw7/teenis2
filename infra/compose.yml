@@ -1,0 +1,17 @@
+name: teenis2
+services:
+  game:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    restart: unless-stopped
+    init: true
+    ports: ["127.0.0.1:8061:2567"]
+    mem_limit: 384m
+    cpus: 1
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      options: { max-size: 5m, max-file: "2" }
