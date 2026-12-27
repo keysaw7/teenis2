@@ -33,7 +33,10 @@ Un tennis-ballon 1v1 nerveux, tenu droit dans les mains, compris en deux seconde
 - Un ballon frappé loin du corps en largeur dévie : viser la ligne en bout de course peut sortir.
 - Une amortie monte moins haut et arrive plus tôt qu'un tir long.
 - La frappe choisit le geste : pied, tête si le ballon est à hauteur de tête, smash en l'air. La tête
-  renvoie plus vite et plus tendu, dans une zone plus étroite.
+  renvoie plus vite et plus tendu. En sautant, elle prend les ballons trop hauts pour un smash.
+- Une seule zone par geste : au sol, pied sous 140 unités puis tête ; en l'air, pied, smash puis tête ; après une levée,
+  sauter mène à la retournée. Du plus lent au plus puissant : pied, tête, smash, retournée (vérifié par les tests).
+- On ralentit pendant un saut, pour rester sous le ballon.
 - Sauter puis frapper un ballon qu'on a levé fait une retournée, le coup le plus puissant.
 - Jusqu'à trois levées d'affilée, comme des jongles : on relève quand le ballon retombe aux jambes.
 

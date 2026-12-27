@@ -146,8 +146,9 @@ function movePlayer(
   const isGrounded = p.y === 0;
   const move = clampMove(input.moveX, input.moveZ);
   const accel = (isGrounded ? PLAYER.groundAccel : PLAYER.airAccel) * DT;
-  p.vx = approach(p.vx, isServing ? 0 : move.x * PLAYER.runSpeed, accel);
-  p.vz = approach(p.vz, move.z * PLAYER.runSpeed, accel);
+  const speed = isGrounded ? PLAYER.runSpeed : PLAYER.airSpeed;
+  p.vx = approach(p.vx, isServing ? 0 : move.x * speed, accel);
+  p.vz = approach(p.vz, move.z * speed, accel);
 
   if (input.jump && !p.jumpHeld && isGrounded && !isServing && !isLifting) p.vy = PLAYER.jumpSpeed;
   p.jumpHeld = input.jump;
@@ -197,8 +198,11 @@ function isInReach(state: GameState, side: Side, isHeading: boolean): boolean {
 
 /** Le geste qui toucherait le ballon maintenant, ou null s'il est hors de portée. */
 export function shotFor(state: GameState, side: Side): Shot | null {
-  const isGrounded = state.players[side].y === 0;
-  if (isGrounded && isInReach(state, side, true)) return "head";
+  const { y } = state.players[side];
+  const isGrounded = y === 0;
+  // En l'air : la tête prend les ballons trop hauts pour le pied, sauf après une levée (retournée).
+  const canHead = isGrounded || (state.lifts === 0 && state.ball.y - y >= HEAD.airHeight);
+  if (canHead && isInReach(state, side, true)) return "head";
   if (!isInReach(state, side, false)) return null;
   if (isGrounded || state.ball.y < KICK.smashHeight) return "kick";
   return state.lifts > 0 ? "bicycle" : "smash";
@@ -280,10 +284,14 @@ function kickBall(
   const reach = clamp((Math.abs(targetX) / COURT.halfLength - AIM.short) / (AIM.middle - AIM.short), 0, 1);
   const lift = AIM.shortLoft + (1 - AIM.shortLoft) * reach;
 
+  const loft = shot !== "head" ? KICK.loft : p.y > 0 ? HEAD.airLoft : HEAD.loft;
   const speed = shot === "bicycle" ? BICYCLE.speed : shot === "smash" ? KICK.smashSpeed : null;
   const time = speed
     ? smashTime(ball, targetX, targetZ, gravity, speed)
-    : loftTime(ball, targetX, gravity, (shot === "head" ? HEAD.loft : KICK.loft) * lift);
+    : Math.max(
+      loftTime(ball, targetX, gravity, loft * lift),
+      shot === "head" ? length(targetX - ball.x, targetZ - ball.z) / HEAD.maxSpeed : 0,
+    );
   ball.vx = (targetX - ball.x) / time;
   ball.vz = (targetZ - ball.z) / time;
   ball.vy = riseFor(ball, time, gravity);

@@ -153,7 +153,8 @@ export function botInput(state: GameState, side: Side, level: BotLevel = "medium
   if (!shot) return moving;
   if (headSpot && ball.vy < 0 && shot === "head") return aim;
 
-  if (me.y > 0) return ball.y >= KICK.smashHeight ? aim : moving;
+  // En montant, il attend le smash ; ensuite il prend aussi le ballon de la tête.
+  if (me.y > 0) return ball.y >= KICK.smashHeight && (shot !== "head" || me.vy < 0) ? aim : moving;
   // Au sol, attend que le ballon redescende ou soit sur le point de s'éloigner.
   const isLeaving = (me.x - ball.x) * dir > 40;
   const isComingDown = ball.vy < 0 && ball.y < 130;

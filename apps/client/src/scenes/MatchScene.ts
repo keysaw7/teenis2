@@ -1,5 +1,5 @@
 import * as Phaser from "phaser";
-import { BALL, attackDir, canLift, otherSide } from "@teenis2/shared";
+import { BALL, canLift, otherSide } from "@teenis2/shared";
 import type { GameEvent, GameState, Side } from "@teenis2/shared";
 import { GameAudio } from "../audio/GameAudio.ts";
 import { Controls } from "../input/Controls.ts";
@@ -140,11 +140,8 @@ export class MatchScene extends Phaser.Scene {
     const held = current.phase === "serve" ? SERVE_OFFSET : 0;
     this.serveOffset += (held - this.serveOffset) * (held ? 1 : Math.min(1, delta * 14));
     const right = this.camera.toWorld(current.server === mySide ? 1 : -1, 0).z;
-    const me = current.players[mySide];
-    const isClose = Math.abs(b.x - me.x) < 200 && (b.x - me.x) * attackDir(mySide) > -40;
     this.ball.update(
       this.camera, mix(a.x, b.x, t), mix(a.y, b.y, t), ballZ + right * this.serveOffset, this.ballAngle,
-      isClose ? this.camera.depthOf(me.x) + 0.5 : 0,
     );
     this.marker.update(current);
     this.aimMarker.update(this.controls.aim);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  BALL, COURT, NO_INPUT, PLAYER, RULES, TICK_RATE, aimPoint, botInput, createGame, isInCourt, parseInput, parseMap, parseSkin, step,
+  BALL, COURT, NO_INPUT, PLAYER, RULES, TICK_RATE, aimPoint, botInput, createGame, isInCourt, parseInput, parseMap, parseSkin, step, shotFor,
 } from "../src/index.ts";
 import type { GameEvent, GameState, PlayerInput, Side } from "../src/index.ts";
 
@@ -102,6 +102,21 @@ describe("joueurs", () => {
     expect(game.players[1].z).toBe(-COURT.halfWidth - COURT.marginZ);
   });
 
+  it("ralentissent pendant un saut, puis repartent aussitôt", () => {
+    const game = rally({ y: 9000 });
+    const me = game.players[0];
+    const run = (jump: boolean) => step(game, [input({ moveZ: 1, jump }), NO_INPUT]);
+    me.z = -300;
+    for (let i = 0; i < 6; i++) run(false);
+    expect(me.vz).toBe(PLAYER.runSpeed);
+    for (let i = 0; i < 12; i++) run(true);
+    expect(me.y).toBeGreaterThan(0);
+    expect(me.vz).toBe(PLAYER.airSpeed);
+    while (me.y > 0) run(false);
+    for (let i = 0; i < 3; i++) run(false);
+    expect(me.vz).toBe(PLAYER.runSpeed);
+  });
+
   it("ne frappent pas un ballon hors de portée en largeur", () => {
     const kickFrom = (z: number) => {
       const game = rally({ y: 80, z: 200 });
@@ -161,7 +176,7 @@ describe("visée", () => {
   });
 
   it("reste celle de l'appui quand le ballon arrive juste après", () => {
-    const game = rally({ x: -330, y: 262, vy: -400 });
+    const game = rally({ x: -330, y: 300, vy: -400 });
     Object.assign(game.players[0], { x: -330 });
     const events = step(game, [input({ kick: true, aim: { depth: 1, side: -1 } }), NO_INPUT]);
     expect(events).toEqual([]);
@@ -182,10 +197,31 @@ describe("coup de tête", () => {
   it("part tout seul quand le ballon est à hauteur de tête", () => {
     expect(shoot({ y: 80 }).shot).toBe("kick");
     expect(shoot({ y: 180 }).shot).toBe("head");
-    expect(shoot({ y: 223 }).shot).toBe("head");
-    expect(shoot({ y: 260 }).shot).toBeNull();
-    // Trop loin pour la tête : le pied prend le relais.
-    expect(shoot({ y: 180, z: 95 }).shot).toBe("kick");
+    expect(shoot({ y: 260 }).shot).toBe("head");
+    expect(shoot({ y: 300 }).shot).toBeNull();
+    expect(shoot({ y: 180, z: 140 }).shot).toBeNull();
+  });
+
+  it("en sautant, prend les ballons trop hauts pour un smash, vers le bas et dans le court", () => {
+    const jump = (ballY: number, moveX: number, moveZ: number, x = -330) => {
+      const game = rally({ x, y: ballY });
+      Object.assign(game.players[0], { x, y: 110 });
+      const kick = step(game, [input({ kick: true, moveX, moveZ }), NO_INPUT]).find((e) => e.type === "kick");
+      return { shot: kick?.type === "kick" ? kick.shot : null, game };
+    };
+    expect(jump(250, 0, 0).shot).toBe("smash");
+    expect(jump(420, 0, 0).shot).toBeNull();
+    for (const x of [-60, -330, -650]) {
+      for (const moveX of [-1, 0, 1]) {
+        for (const moveZ of [-1, 0, 1]) {
+          const { shot, game } = jump(350, moveX, moveZ, x);
+          expect(shot).toBe("head");
+          const events = runUntil(game, "bounce");
+          expect(events.some((e) => e.type === "net")).toBe(false);
+          expect(isInCourt(game.ball.x, game.ball.z)).toBe(true);
+        }
+      }
+    }
   });
 
   it("renvoie plus vite que le pied, au-dessus du filet et dans le court", () => {
@@ -355,5 +391,47 @@ describe("parseMap", () => {
   it("garde un nom simple et ignore le reste", () => {
     expect(parseMap({ map: "plage" })).toBe("plage");
     for (const raw of [undefined, null, {}, { map: 3 }, { map: "../x" }]) expect(parseMap(raw)).toBe("stade");
+  });
+});
+
+describe("rôle de chaque geste", () => {
+  /** Ballon à portée, à `height` du sol, joueur aux pieds à `y`. */
+  const at = (height: number, y: number, lifts = 0, x = -330) => {
+    const game = rally({ x: x + 22, y: height });
+    Object.assign(game.players[0], { x, y });
+    game.lifts = lifts;
+    return game;
+  };
+  const shots = (y: number, lifts: number) => {
+    const found: (string | null)[] = [];
+    for (let height = 0; height <= 450; height += 2) {
+      const shot = shotFor(at(height, y, lifts), 0);
+      if (shot !== found.at(-1)) found.push(shot);
+    }
+    return found.filter((shot) => shot !== null);
+  };
+
+  it("une seule zone par geste, de bas en haut, sans trou ni retour", () => {
+    expect(shots(0, 0)).toEqual(["kick", "head"]);
+    expect(shots(0, 1)).toEqual(["kick", "head"]);
+    expect(shots(100, 0)).toEqual(["kick", "smash", "head"]);
+    // Après une levée, sauter mène toujours à la retournée, jamais à la tête ni au smash.
+    expect(shots(100, 1)).toEqual(["kick", "bicycle"]);
+  });
+
+  it("du plus lent au plus puissant : pied, tête, smash, retournée", () => {
+    for (const x of [-600, -330, -120]) {
+      const speed = (height: number, y: number, lifts = 0) => {
+        const game = at(height, y, lifts, x);
+        step(game, [input({ kick: true }), NO_INPUT]);
+        return Math.hypot(game.ball.vx, game.ball.vz);
+      };
+      const foot = speed(80, 0);
+      const heads = [speed(200, 0), speed(350, 120)];
+      const smash = speed(270, 120);
+      expect(Math.min(...heads)).toBeGreaterThan(foot * 1.15);
+      expect(smash).toBeGreaterThan(Math.max(...heads) * 1.1);
+      expect(speed(290, 120, 1)).toBeGreaterThan(smash * 1.2);
+    }
   });
 });

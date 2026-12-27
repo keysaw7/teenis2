@@ -8,26 +8,21 @@ import type { Facing, Pose } from "./skins.ts";
 import { startLoading } from "./loader.ts";
 
 export type Reaction = "win" | "lose" | null;
-type Hit = "kick" | "smash" | "head" | "lift" | "bicycle";
+type Hit = PlayerState["gesture"];
 interface Point { x: number; y: number }
-
-function hitOf(gesture: PlayerState["gesture"], isAirborne: boolean): Hit {
-  if (gesture === "head" || gesture === "lift" || gesture === "bicycle") return gesture;
-  return isAirborne ? "smash" : "kick";
-}
 
 /** Images de contact de chaque coup, avec la place du ballon dans la case. La plus proche est choisie. */
 type Contact = readonly [frame: number, x: number, y: number];
 const CONTACTS: Record<Facing, Record<Hit, readonly Contact[]>> = {
   dos: {
-    kick: [[18, 300, 216], [17, 296, 156], [21, 258, 138]],
+    kick: [[18, 300, 216], [17, 296, 156]],
     smash: [[22, 264, 200], [21, 258, 138]],
     head: [[25, 171, 60]],
     lift: [[29, 246, 216]],
     bicycle: [[33, 224, 48]],
   },
   face: {
-    kick: [[18, 280, 212], [17, 286, 180], [21, 258, 136]],
+    kick: [[18, 280, 212], [17, 286, 180]],
     smash: [[22, 260, 236], [21, 258, 136]],
     head: [[25, 152, 60]],
     lift: [[29, 206, 216]],
@@ -209,7 +204,7 @@ export class PlayerView {
 
     if (ball) {
       this.contactTime = this.time;
-      this.reach(hitOf(player.gesture, isAirborne), ball, isAirborne);
+      this.reach(player.gesture, ball, isAirborne);
       this.pending = null;
     } else if (!isKicking) {
       this.contactTime = null;
@@ -221,7 +216,7 @@ export class PlayerView {
     }
 
     if (isKicking) {
-      const { start } = POSES[hitOf(player.gesture, isAirborne)];
+      const { start } = POSES[player.gesture];
       // Sur contact, on saute immédiatement l'armé, y compris pour un tir anticipé.
       const elapsed = this.contactTime === null ? sinceKick - 0.035 : this.time - this.contactTime;
       const phase = elapsed < 0 ? 0 : elapsed < contactEnd ? 1 : elapsed < followEnd ? 2 : 3;

@@ -17,22 +17,22 @@ export class BallView {
   }
 
   constructor(scene: Phaser.Scene) {
-    this.shadow = scene.add.ellipse(0, 0, 52, 30, COLORS.ink, 0.5).setDepth(5);
+    this.shadow = scene.add.ellipse(0, 0, 56, 32, COLORS.ink, 0.62).setDepth(5);
     this.ball = scene.add.image(0, 0, KEY);
     this.size = (BALL.radius * 2.5) / this.ball.width;
   }
 
-  /** `minDepth` garde le ballon visible quand le joueur du bas le cacherait avec son corps. */
-  update(camera: CourtCamera, x: number, y: number, z: number, angle: number, minDepth: number): void {
+  /** Un joueur plus proche de la caméra cache le ballon : c'est ce qui dit s'il est devant ou derrière. */
+  update(camera: CourtCamera, x: number, y: number, z: number, angle: number): void {
     const p = camera.project(x, y, z);
     const ground = camera.project(x, 0, z);
     // Un ballon haut est plus près de la caméra : le grossir aide à lire sa hauteur.
     const rise = 1 + Math.min(1, y / 600) * 0.35;
     this.ball.setPosition(p.x, p.y).setScale(p.scale * this.size * rise)
-      .setRotation(angle).setDepth(Math.max(minDepth, camera.depthOf(x) + 0.5));
+      .setRotation(angle).setDepth(camera.depthOf(x));
     const height = Math.min(1, y / 500);
     this.shadow.setPosition(ground.x, ground.y)
-      .setScale(ground.scale * (1 - height * 0.4)).setAlpha(1 - height * 0.4);
+      .setScale(ground.scale * (1 - height * 0.35)).setAlpha(1 - height * 0.25);
   }
 
   /** Posé dans un menu, en (x, y) à l'écran. */
