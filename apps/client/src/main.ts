@@ -29,6 +29,8 @@ const game = new Phaser.Game({
     mode: Phaser.Scale.NONE,
     ...gameSize(parent.clientWidth, parent.clientHeight),
   },
+  // Le temps réel de chaque image : le lissage de Phaser ajoute du retard aux mouvements.
+  fps: { smoothStep: false },
   // Joystick, saut et tir en même temps, plus un doigt de marge.
   input: { activePointers: 4 },
   scene: [new LoaderScene("Menu"), MenuScene, JoinScene, LobbyScene, SkinsScene, SettingsScene, MapsScene, MatchScene],

@@ -20,9 +20,10 @@ export const PLAYER = {
   height: 190,
   /** Distance minimale au filet. */
   netGap: 45,
-  runSpeed: 520,
-  groundAccel: 4600,
-  airAccel: 1500,
+  runSpeed: 640,
+  /** Presque instantanée : le joueur doit répondre au doigt, sans glisser. */
+  groundAccel: 19200,
+  airAccel: 4500,
   gravity: 2300,
   jumpSpeed: 800,
   /** Distance au filet au début du point. */

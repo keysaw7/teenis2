@@ -40,6 +40,8 @@ const TIMING = [0.065, 0.145, 0.26] as const;
 const BICYCLE_TIMING = [0.1, 0.2, KICK.cooldown] as const;
 /** Inclinaison du corps dans la course latérale, à pleine vitesse. */
 const LEAN = 0.13;
+/** Course : foulées par seconde (en radians) à l'arrêt et par unité de vitesse, et hauteur du rebond à chaque pas. */
+const RUN = { base: 6, bySpeed: 0.0155, hop: 11 } as const;
 /** Le corps se décale vers le ballon au contact, au plus d'autant (unités du monde), puis revient. */
 const STEP = { side: 80, up: 75, down: 45 } as const;
 /** Au sol, un ballon bas fait plier le joueur : il ne peut pas descendre. */
@@ -57,6 +59,7 @@ export class PlayerView {
   private readonly sprite: Phaser.GameObjects.Image;
   private readonly shadow: Phaser.GameObjects.Ellipse;
   private stride = 0;
+  private isRunning = false;
   private time = 0;
   private lean = 0;
   /** Les planches frappent du pied droit de l'image : retournées pour un ballon à gauche. */
@@ -113,11 +116,16 @@ export class PlayerView {
       x: (ball.x - feet.x) / feet.scale, y: (ball.y - feet.y) / feet.scale,
     });
     const isStill = Math.hypot(player.vx, player.vz) <= 60;
-    const bounce = reaction === "win" && isStill ? Math.abs(Math.sin(this.time * 9)) * 16 : 0;
+    const bounce = reaction === "win" && isStill ? Math.abs(Math.sin(this.time * 9)) * 16 : this.hop();
     this.draw(feet.x, feet.y - bounce, feet.scale, camera.depthOf(x), delta);
     const height = y + bounce + Math.max(0, -this.step.y);
     this.shadow.setPosition(ground.x + this.step.x * ground.scale, ground.y)
       .setScale(ground.scale * (1 - Math.min(0.45, height / 320)));
+  }
+
+  /** Petit envol pendant la poussée, pieds au sol pendant l'appui. */
+  private hop(): number {
+    return this.isRunning ? Math.max(0, Math.sin(this.stride * 2)) * RUN.hop : 0;
   }
 
   private draw(x: number, y: number, scale: number, depth: number, delta: number): void {
@@ -197,6 +205,7 @@ export class PlayerView {
     if (isKicking && !this.wasKicking) this.isFlipped = isOnLeft;
     this.wasKicking = isKicking;
     this.spin = 0;
+    this.isRunning = !isKicking && !isAirborne && speed > 60;
 
     if (ball) {
       this.contactTime = this.time;
@@ -226,10 +235,10 @@ export class PlayerView {
     let index = Math.floor(this.time * 5);
     if (isAirborne) {
       pose = player.vy > 0 ? "jump" : "fall";
-    } else if (speed > 60) {
-      this.stride += delta * (6 + speed * 0.019);
+    } else if (this.isRunning) {
+      this.stride += delta * (RUN.base + speed * RUN.bySpeed);
       pose = "run";
-      index = Math.floor(this.stride * 4 / Math.PI);
+      index = Math.floor(this.stride * 2 / Math.PI);
     } else if (reaction) {
       const elapsed = this.time - this.reactionStart;
       pose = reaction === "win" ? "win" : "sad";

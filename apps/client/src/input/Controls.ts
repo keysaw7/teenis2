@@ -8,7 +8,9 @@ import { CONTROLS, loadSpots, radiusOf } from "./layout.ts";
 import type { Spot } from "./layout.ts";
 
 const STICK_RADIUS = 110;
-const DEAD_ZONE = 0.2;
+const DEAD_ZONE = 0.12;
+/** Inclinaison qui suffit pour courir à pleine vitesse : le pouce bouge peu. */
+const FULL_TILT = 0.55;
 /** Le doigt doit glisser d'autant sur FRAPPE pour viser ; en dessous, c'est un simple appui. */
 const AIM_START = 26;
 /** Glissement qui amène la mire d'une position neutre jusqu'à une ligne. */
@@ -170,17 +172,21 @@ export class Controls {
       return;
     }
     if (pointer.id !== this.stickPointer) return;
-    const dx = x - this.origin.x;
-    const dy = y - this.origin.y;
-    const size = Math.hypot(dx, dy);
     const reach = STICK_RADIUS * this.home.scale;
-    const ratio = size > reach ? reach / size : 1;
-    const isActive = size > reach * DEAD_ZONE;
-    this.stick = isActive
-      ? { x: (dx * ratio) / reach, y: (dy * ratio) / reach }
-      : { x: 0, y: 0 };
+    const size = Math.hypot(x - this.origin.x, y - this.origin.y);
+    if (size > reach) {
+      // Le joystick suit le pouce qui déborde : un demi-tour répond tout de suite.
+      const excess = 1 - reach / size;
+      this.origin.x += (x - this.origin.x) * excess;
+      this.origin.y += (y - this.origin.y) * excess;
+    }
+    const dx = (x - this.origin.x) / reach;
+    const dy = (y - this.origin.y) / reach;
+    const tilt = Math.hypot(dx, dy);
+    const speed = tilt < DEAD_ZONE ? 0 : Math.min(1, tilt / FULL_TILT) / tilt;
+    this.stick = { x: dx * speed, y: dy * speed };
     this.base.setPosition(this.origin.x, this.origin.y);
-    this.knob.setPosition((dx * ratio) / this.home.scale, (dy * ratio) / this.home.scale);
+    this.knob.setPosition(dx * STICK_RADIUS, dy * STICK_RADIUS);
   }
 
   private moveAim(dx: number, dy: number): void {

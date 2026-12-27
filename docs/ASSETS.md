@@ -50,9 +50,8 @@ court de dos. Les appuis et les frappes animent la silhouette autour de cet axe 
 | 37 | Saut, descente | |
 | 38 et 39 | Déception | Mains sur la tête, puis tête basse |
 
-L'outil réduit les cases 8 et 12, dessinées trop grandes, et remplace quelques cases de course (`RUN`) pour que
-les jambes et la coiffure s'enchaînent bien. Au contact, le jeu cale le pied ou la tête sur le ballon :
-les points à respecter sont dans `CONTACTS` (`view/PlayerView.ts`). Il fait aussi tourner le corps pendant la retournée.
+L'outil refait la course (`RUN`) avec les seules cases où les jambes ne se croisent pas : poussée, appui, puis les
+deux mêmes en miroir pour l'autre jambe. Il réduit les cases 8 et 12, dessinées trop grandes.
 
 ## Décors
 

@@ -27,15 +27,17 @@ MAPS = ("stade", "plage", "toits", "jungle", "banquise", "espace")
 # L'adversaire est loin : sa planche peut être plus petite.
 SCALE = {"dos": 1.0, "face": 0.8}
 
-# Course, cases 8 à 15 : (case d'origine, retournée, taille). Les cases 8 et 12 sont dessinées trop grandes.
-# De dos, la seconde foulée est la première en miroir, pour que les jambes alternent vraiment.
+# Course, images 8 à 11 : poussée puis appui, (case d'origine, taille), et les deux mêmes en miroir pour l'autre jambe.
+# Les autres cases de course de l'original croisent les pieds. Les cases 8 et 12 sont dessinées trop grandes.
 RUN = {
-    ("classic", "dos"): [(8, 0, .95), (9, 0, 1), (10, 0, 1), (11, 0, 1), (8, 1, .95), (9, 1, 1), (10, 1, 1), (11, 1, 1)],
+    ("classic", "dos"): [(13, 1), (19, 1)],
     # Seules les cases avec la même queue de cheval.
-    ("retro", "dos"): [(8, 0, .95), (8, 0, .95), (15, 0, 1), (10, 0, 1), (8, 1, .95), (8, 1, .95), (15, 1, 1), (10, 1, 1)],
-    ("classic", "face"): [(8, 0, .94), (9, 0, 1), (10, 0, 1), (11, 0, 1), (12, 0, .94), (13, 0, 1), (14, 0, 1), (15, 0, 1)],
-    ("retro", "face"): [(8, 0, .94), (9, 0, 1), (10, 0, 1), (11, 0, 1), (12, 0, .94), (13, 0, 1), (11, 1, 1), (15, 0, 1)],
+    ("retro", "dos"): [(12, .95), (8, .95)],
+    ("classic", "face"): [(13, 1), (8, .94)],
+    ("retro", "face"): [(13, 1), (8, .94)],
 }
+# Les images 12 à 15 n'existent plus dans les planches du jeu.
+KEPT = [i for i in range(40) if i not in range(12, 16)]
 
 
 def cell(sheet, index):
@@ -80,13 +82,10 @@ def load_sheet(skin, team, facing):
 
 
 def frames_of(sheet, skin, facing):
-    frames = [cell(sheet, i) for i in range(40)]
-    run = []
-    for index, flip, scale in RUN[skin, facing]:
-        image = around_feet(cell(sheet, index), scale)
-        run.append(image.transpose(Image.FLIP_LEFT_RIGHT) if flip else image)
-    frames[8:16] = run
-    return frames
+    """Images du jeu, dans l'ordre de KEPT."""
+    run = [around_feet(cell(sheet, index), scale) for index, scale in RUN[skin, facing]]
+    run += [image.transpose(Image.FLIP_LEFT_RIGHT) for image in run]
+    return [run[i - 8] if i in range(8, 12) else cell(sheet, i) for i in KEPT]
 
 
 def pack(sizes, width):
@@ -121,7 +120,7 @@ def make_sheets(skin, facing):
         for i, frame in enumerate(frames):
             out.paste(frame.crop(boxes[i]), spots[i])
         out.save(PUBLIC / f"sprites/skins/{skin}-{team}-{facing}.webp", quality=80, method=4)
-    data = {"frames": {str(i): {
+    data = {"frames": {str(KEPT[i]): {
         "frame": {"x": spots[i][0], "y": spots[i][1], "w": b[2] - b[0], "h": b[3] - b[1]},
         "trimmed": True, "rotated": False,
         "spriteSourceSize": {"x": b[0], "y": b[1], "w": b[2] - b[0], "h": b[3] - b[1]},

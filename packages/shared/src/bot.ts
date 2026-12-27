@@ -29,15 +29,15 @@ interface BotSkill {
 /** Réglages de difficulté du bot. */
 const SKILLS: Record<BotLevel, BotSkill> = {
   easy: {
-    speed: 0.63, reaction: 0.4, error: 120, smashChance: 0.08, headChance: 0.1,
+    speed: 0.51, reaction: 0.4, error: 120, smashChance: 0.08, headChance: 0.1,
     liftChance: 0, juggleChance: 0, openSideChance: 0.35, width: 0.45,
   },
   medium: {
-    speed: 0.72, reaction: 0.3, error: 105, smashChance: 0.35, headChance: 0.3,
+    speed: 0.59, reaction: 0.3, error: 105, smashChance: 0.35, headChance: 0.3,
     liftChance: 0.15, juggleChance: 0.25, openSideChance: 0.7, width: 0.8,
   },
   hard: {
-    speed: 0.92, reaction: 0.15, error: 60, smashChance: 0.55, headChance: 0.35,
+    speed: 0.77, reaction: 0.15, error: 60, smashChance: 0.55, headChance: 0.35,
     liftChance: 0.25, juggleChance: 0.2, openSideChance: 0.88, width: 0.95,
   },
 };

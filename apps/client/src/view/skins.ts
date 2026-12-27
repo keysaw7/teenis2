@@ -17,7 +17,7 @@ export type Facing = "dos" | "face";
 export const POSES = {
   idle: { start: 0, count: 4 },
   win: { start: 4, count: 4 },
-  run: { start: 8, count: 8 },
+  run: { start: 8, count: 4 },
   kick: { start: 16, count: 4 },
   smash: { start: 20, count: 4 },
   head: { start: 24, count: 4 },
