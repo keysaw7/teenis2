@@ -4,6 +4,8 @@ import type { Aim, PlayerInput } from "@teenis2/shared";
 import type { CourtCamera } from "../view/camera.ts";
 import { queueImage } from "../view/loader.ts";
 import { WORLD_VIEW, onScreen } from "../view/screen.ts";
+import { CONTROLS, loadSpots, radiusOf } from "./layout.ts";
+import type { Spot } from "./layout.ts";
 
 const STICK_RADIUS = 110;
 const DEAD_ZONE = 0.2;
@@ -17,6 +19,26 @@ const CENTER = WORLD_VIEW.width / 2;
 /** Au-dessus, le haut de l'écran est réservé au score et aux boutons du menu. */
 const TOUCH_TOP = 330;
 
+const GLYPHS = { jump: "saut", kick: "chaussure" } as const;
+const BUTTONS = { jump: "jump", kick: "shoot" } as const;
+
+/** Joystick à 100 %, au repos. */
+export function addStickView(scene: Phaser.Scene): { view: Phaser.GameObjects.Container; knob: Phaser.GameObjects.Image } {
+  const base = scene.add.image(0, 0, "stick").setDisplaySize(264, 264);
+  const knob = scene.add.image(0, 0, "knob").setDisplaySize(116, 116);
+  return { view: scene.add.container(0, 0, [base, knob]).setDepth(450), knob };
+}
+
+/** Bouton à 100 %, avec son symbole. */
+export function addTouchView(
+  scene: Phaser.Scene, id: "jump" | "kick",
+): { view: Phaser.GameObjects.Container; icon: Phaser.GameObjects.Image } {
+  const { radius } = CONTROLS[id];
+  const bg = scene.add.image(0, 0, BUTTONS[id]).setDisplaySize(radius * 2.12, radius * 2.12);
+  const icon = scene.add.image(0, -3, GLYPHS[id]).setScale(radius / 80);
+  return { view: scene.add.container(0, 0, [bg, icon]).setDepth(450), icon };
+}
+
 /**
  * Commandes pour un téléphone droit, tenu à deux mains. Pouce gauche : se déplacer.
  * Pouce droit : sauter, ou frapper. Toucher FRAPPE tire dans la direction du stick ;
@@ -26,9 +48,10 @@ export class Controls {
   private stickPointer: number | null = null;
   /** Direction à l'écran : droite et bas. */
   private stick = { x: 0, y: 0 };
-  private readonly home = { x: 0, y: 0 };
+  /** Place et taille choisies dans les réglages. */
+  private home: Spot = { x: 0, y: 0, scale: 1 };
   private readonly origin = { x: 0, y: 0 };
-  private readonly base: Phaser.GameObjects.Image;
+  private readonly base: Phaser.GameObjects.Container;
   private readonly knob: Phaser.GameObjects.Image;
   private readonly jump: TouchButton;
   private readonly kick: TouchButton;
@@ -46,16 +69,18 @@ export class Controls {
   }
 
   constructor(private readonly scene: Phaser.Scene, private readonly camera: CourtCamera) {
-    this.base = scene.add.image(0, 0, "stick").setDisplaySize(264, 264).setDepth(450);
-    this.knob = scene.add.image(0, 0, "knob").setDisplaySize(116, 116).setDepth(451);
-    this.jump = new TouchButton(scene, 92, "jump", "saut");
-    this.kick = new TouchButton(scene, 122, "shoot", "chaussure");
+    const { view, knob } = addStickView(scene);
+    this.base = view;
+    this.knob = knob;
+    this.jump = new TouchButton(scene, "jump");
+    this.kick = new TouchButton(scene, "kick");
 
-    onScreen(scene, ({ left, right, bottom }) => {
-      this.home.x = left + 205;
-      this.home.y = bottom - 185;
-      this.kick.moveTo(right - 185, bottom - 195);
-      this.jump.moveTo(right - 430, bottom - 145);
+    onScreen(scene, (area) => {
+      const spots = loadSpots(area);
+      this.home = spots.stick;
+      this.base.setScale(this.home.scale);
+      this.jump.place(spots.jump);
+      this.kick.place(spots.kick);
       this.resetStick();
     });
 
@@ -76,7 +101,6 @@ export class Controls {
   hide(): void {
     this.release();
     this.base.setVisible(false);
-    this.knob.setVisible(false);
     this.jump.hide();
     this.kick.hide();
   }
@@ -122,7 +146,9 @@ export class Controls {
     const nearest = [this.jump, this.kick]
       .map((button) => ({ button, distance: button.distance(point) }))
       .sort((a, b) => a.distance - b.distance)[0]!;
-    if (point.x >= CENTER || nearest.distance < 0) {
+    // Le joystick occupe la moitié d'écran où il est posé.
+    const isStickHalf = (point.x < CENTER) === (this.home.x < CENTER);
+    if (!isStickHalf || nearest.distance < 0) {
       if (nearest.distance >= 90) return;
       if (nearest.button === this.kick && this.kick.isHeld) return;
       nearest.button.press(pointer.id);
@@ -147,13 +173,14 @@ export class Controls {
     const dx = x - this.origin.x;
     const dy = y - this.origin.y;
     const size = Math.hypot(dx, dy);
-    const ratio = size > STICK_RADIUS ? STICK_RADIUS / size : 1;
-    const isActive = size > STICK_RADIUS * DEAD_ZONE;
+    const reach = STICK_RADIUS * this.home.scale;
+    const ratio = size > reach ? reach / size : 1;
+    const isActive = size > reach * DEAD_ZONE;
     this.stick = isActive
-      ? { x: (dx * ratio) / STICK_RADIUS, y: (dy * ratio) / STICK_RADIUS }
+      ? { x: (dx * ratio) / reach, y: (dy * ratio) / reach }
       : { x: 0, y: 0 };
     this.base.setPosition(this.origin.x, this.origin.y);
-    this.knob.setPosition(this.origin.x + dx * ratio, this.origin.y + dy * ratio);
+    this.knob.setPosition((dx * ratio) / this.home.scale, (dy * ratio) / this.home.scale);
   }
 
   private moveAim(dx: number, dy: number): void {
@@ -195,7 +222,7 @@ export class Controls {
     this.stickPointer = null;
     this.stick = { x: 0, y: 0 };
     this.base.setPosition(this.home.x, this.home.y);
-    this.knob.setPosition(this.home.x, this.home.y);
+    this.knob.setPosition(0, 0);
   }
 }
 
@@ -207,16 +234,12 @@ class TouchButton {
   private readonly button: Phaser.GameObjects.Container;
   private readonly icon: Phaser.GameObjects.Image;
 
-  constructor(
-    scene: Phaser.Scene,
-    private readonly radius: number,
-    texture: string,
-    glyph: string,
-  ) {
-    const diameter = radius * 2.12;
-    const bg = scene.add.image(0, 0, texture).setDisplaySize(diameter, diameter);
-    this.icon = scene.add.image(0, -3, glyph).setScale(radius / 80);
-    this.button = scene.add.container(0, 0, [bg, this.icon]).setDepth(450);
+  private spot: Spot = { x: 0, y: 0, scale: 1 };
+
+  constructor(scene: Phaser.Scene, private readonly id: "jump" | "kick") {
+    const { view, icon } = addTouchView(scene, id);
+    this.button = view;
+    this.icon = icon;
   }
 
   get isHeld(): boolean {
@@ -246,20 +269,21 @@ class TouchButton {
     return isPressed;
   }
 
-  moveTo(x: number, y: number): void {
-    this.button.setPosition(x, y);
+  place(spot: Spot): void {
+    this.spot = spot;
+    this.button.setPosition(spot.x, spot.y).setScale(spot.scale);
   }
 
   /** Distance au bord du bouton, négative à l'intérieur. */
   distance(point: { x: number; y: number }): number {
-    return Math.hypot(point.x - this.button.x, point.y - this.button.y) - this.radius;
+    return Math.hypot(point.x - this.button.x, point.y - this.button.y) - radiusOf(this.id, this.spot);
   }
 
   press(id: number): void {
     this.pointerId = id;
     this.isPending = true;
     this.pressedAt = performance.now();
-    this.button.setScale(0.9);
+    this.button.setScale(this.spot.scale * 0.9);
   }
 
   reset(): void {
@@ -270,6 +294,6 @@ class TouchButton {
   release(id: number | null): void {
     if (id !== this.pointerId) return;
     this.pointerId = null;
-    this.button.setScale(1);
+    this.button.setScale(this.spot.scale);
   }
 }

@@ -59,7 +59,8 @@ export class MenuScene extends Phaser.Scene {
       this.scene.start("Maps", { isHost: true } satisfies MapsData), small);
     const join = addButton(this, 0, 0, "REJOINDRE", COLORS.secondary, () => this.scene.start("Join"), small);
     const skins = addButton(this, 0, 0, "SKINS", COLORS.neutral, () =>
-      this.scene.start("Skins"), { width: wide, height: 144, font: 64 });
+      this.scene.start("Skins"), small);
+    const settings = addButton(this, 0, 0, "RÉGLAGES", COLORS.neutral, () => this.scene.start("Settings"), small);
 
     // Une seule colonne, centrée dans la hauteur visible.
     onScreen(this, ({ left, right, top, bottom }) => {
@@ -71,7 +72,8 @@ export class MenuScene extends Phaser.Scene {
       play.setPosition(x, y + 300);
       invite.setPosition(x - 217, y + 490);
       join.setPosition(x + 217, y + 490);
-      skins.setPosition(x, y + 654);
+      skins.setPosition(x - 217, y + 654);
+      settings.setPosition(x + 217, y + 654);
     });
   }
 
