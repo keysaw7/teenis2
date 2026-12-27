@@ -1,5 +1,5 @@
 import * as Phaser from "phaser";
-import { AIM } from "@teenis2/shared";
+import { AIM, KICK } from "@teenis2/shared";
 import type { Aim, PlayerInput } from "@teenis2/shared";
 import type { CourtCamera } from "../view/camera.ts";
 import { queueImage } from "../view/loader.ts";
@@ -43,8 +43,8 @@ export function addTouchView(
 
 /**
  * Commandes pour un téléphone droit, tenu à deux mains. Pouce gauche : se déplacer.
- * Pouce droit : sauter, ou frapper. Toucher FRAPPE tire dans la direction du stick ;
- * glisser dessus place une mire dans le camp adverse, et relâcher tire.
+ * Pouce droit : sauter, ou frapper. Toucher FRAPPE quand le ballon est là tire aussitôt dans la direction du stick ;
+ * le toucher avant et glisser place une mire dans le camp adverse, et relâcher tire.
  */
 export class Controls {
   private stickPointer: number | null = null;
@@ -58,9 +58,12 @@ export class Controls {
   private readonly jump: TouchButton;
   private readonly kick: TouchButton;
   private aimStart = { x: 0, y: 0 };
+  private kickPressedAt = 0;
+  /** L'appui en cours a déjà frappé : le relâcher ne fait plus rien. */
+  private isSpent = false;
   /** Visée en cours, à l'écran : droite, et longueur de 0 à 1. */
   private aiming: { right: number; depth: number } | null = null;
-  /** Frappe décidée au relâchement, tenue quelques images pour que le match la voie. */
+  /** Frappe décidée, tenue quelques images pour que le match la voie. */
   private shot: { until: number; aim: Aim | null } | null = null;
   private readonly keys: Record<string, Phaser.Input.Keyboard.Key> | undefined;
 
@@ -118,7 +121,9 @@ export class Controls {
     return { depth: this.aiming.depth, side: this.camera.toWorld(this.aiming.right, 0).z };
   }
 
-  read(): PlayerInput {
+  /** `isBallHere` : une frappe toucherait le ballon maintenant. */
+  read(isBallHere: boolean): PlayerInput {
+    if (isBallHere) this.strike();
     const down = (...names: string[]) => names.some((name) => this.keys?.[name]?.isDown);
     const keyX = Number(down("RIGHT", "D")) - Number(down("LEFT", "A", "Q"));
     const keyY = Number(down("DOWN", "S")) - Number(down("UP", "W", "Z"));
@@ -133,6 +138,15 @@ export class Controls {
       kick: shot !== null || down("X", "K", "SHIFT"),
       aim: shot?.aim ?? null,
     };
+  }
+
+  /** Frappe dès l'appui, ou dès que le ballon arrive juste après, sauf si le joueur est en train de viser. */
+  private strike(): void {
+    const now = performance.now();
+    if (!this.kick.isHeld || this.isSpent || this.aiming) return;
+    if (now - this.kickPressedAt > KICK.activeTime * 1000) return;
+    this.isSpent = true;
+    this.shot = { until: now + MIN_PRESS, aim: null };
   }
 
   /** Position du doigt dans la zone de jeu. */
@@ -154,7 +168,11 @@ export class Controls {
       if (nearest.distance >= 90) return;
       if (nearest.button === this.kick && this.kick.isHeld) return;
       nearest.button.press(pointer.id);
-      if (nearest.button === this.kick) this.aimStart = point;
+      if (nearest.button === this.kick) {
+        this.aimStart = point;
+        this.kickPressedAt = performance.now();
+        this.isSpent = false;
+      }
       return;
     }
     // Le joystick se place sous le pouce.
@@ -190,6 +208,7 @@ export class Controls {
   }
 
   private moveAim(dx: number, dy: number): void {
+    if (this.isSpent) return;
     // Une fois la mire sortie, on peut la ramener au centre sans la perdre.
     if (!this.aiming && Math.hypot(dx, dy) < AIM_START) return;
     const middle = (AIM.middle - AIM.short) / (AIM.long - AIM.short);
@@ -204,7 +223,7 @@ export class Controls {
   private onUp(pointer: Phaser.Input.Pointer): void {
     this.jump.release(pointer.id);
     if (this.kick.isHeldBy(pointer.id)) {
-      this.shot = { until: performance.now() + MIN_PRESS, aim: this.aim };
+      if (!this.isSpent) this.shot = { until: performance.now() + MIN_PRESS, aim: this.aim };
       this.endAim();
     }
     if (pointer.id === this.stickPointer) this.resetStick();

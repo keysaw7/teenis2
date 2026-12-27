@@ -14,7 +14,7 @@ Un tennis-ballon 1v1 nerveux, tenu droit dans les mains, compris en deux seconde
 ## Commandes
 
 - **Pouce gauche** : joystick, il apparaît sous le doigt. Haut de l'écran = vers le filet.
-- **Pouce droit, bouton orange** : la frappe part quand on relâche.
+- **Pouce droit, bouton orange** : ballon à portée, la frappe part dès l'appui ; sinon, quand on relâche.
   - Simple appui : le tir part dans la direction du joystick.
   - Glisser : une mire apparaît dans le camp adverse. Haut = long, bas = amortie, côtés = vers les lignes.
     On relâche pour tirer. On peut viser en avance, puis attendre le bon moment. L'adversaire ne voit pas la mire.

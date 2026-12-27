@@ -3,6 +3,7 @@ import { BALL, canLift, otherSide } from "@teenis2/shared";
 import type { GameEvent, GameState, Side } from "@teenis2/shared";
 import { GameAudio } from "../audio/GameAudio.ts";
 import { Controls } from "../input/Controls.ts";
+import { canStrike } from "../input/strike.ts";
 import { chosenLevel } from "../level.ts";
 import { LocalMatch } from "../match.ts";
 import type { Match } from "../match.ts";
@@ -103,7 +104,8 @@ export class MatchScene extends Phaser.Scene {
       }
       this.hud.notice(noticeOf(this.online));
     }
-    for (const event of this.match.update(delta, this.controls.read())) this.onEvent(event);
+    const input = this.controls.read(canStrike(this.match.current, this.match.mySide));
+    for (const event of this.match.update(delta, input)) this.onEvent(event);
 
     const { previous, current, official, alpha } = this.match;
     if (official.phase === "finished") {
