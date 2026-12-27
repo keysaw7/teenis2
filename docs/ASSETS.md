@@ -8,7 +8,8 @@ images plus légères, dans `apps/client/public/sprites/`. Après avoir changé 
 
 | Original | Sorties dans le jeu |
 |---|---|
-| `art/persos/<tenue>-<couleur>-<dos\|face>.webp` | Planche sans vide et son plan `<tenue>-<dos\|face>.json` ; `-pose.webp`, grandes images des menus |
+| `art/persos/<tenue>-<couleur>-<dos\|face>.webp` | Planche de match sans vide et son plan `<tenue>-<dos\|face>.json` |
+| `art/portraits/<tenue>-<couleur>.webp` | `sprites/skins/<tenue>-<couleur>-pose.webp` pour l’accueil, le vestiaire, le salon et le podium |
 | `art/terrains/<map>-decor.webp` | `-fond.webp`, le panorama ; `-objet.webp`, l'objet posé autour du court |
 | `art/sons/ambiance-….mp3` | Boucle corrigée |
 
@@ -32,7 +33,7 @@ court de dos. Les appuis et les frappes animent la silhouette autour de cet axe 
 - 8 colonnes × 5 lignes, cases de 320 × 320. Milieu des pieds au point (160, 290) de la case.
   Perso debout : 250 px de haut. Rien ne doit toucher le bord d'une case.
 - `dos` : le joueur du bas, vu de dos, il joue vers le haut de l'écran.
-- `face` : l'adversaire et les menus, vu de face, il joue vers le bas de l'écran.
+- `face` : l'adversaire vu de face, il joue vers le bas de l'écran.
 - Les frappes se font du côté droit de l'image. Le jeu retourne l'image pour l'autre côté :
   pas de texte ni de numéro sur les maillots.
 
@@ -52,6 +53,40 @@ court de dos. Les appuis et les frappes animent la silhouette autour de cet axe 
 
 L'outil refait la course (`RUN`) avec les seules cases où les jambes ne se croisent pas : poussée, appui, puis les
 deux mêmes en miroir pour l'autre jambe. Il réduit les cases 8 et 12, dessinées trop grandes.
+
+## Portraits des menus
+
+Chaque planche de `art/portraits/` contient trois dessins de face sur fond transparent.
+De gauche à droite, le personnage attend, fête sa victoire puis exprime sa déception.
+Les portraits ont été redessinés en haute définition avec OpenAI ImageGen à partir des tenues
+du match. Les deux couleurs partagent le même dessin. Seules les zones du tissu et des
+chaussures aux couleurs de l’équipe changent.
+
+| Repère | Original HD | Sortie du jeu |
+|---|---:|---:|
+| Planche | 2880 × 1128 | 1440 × 564 |
+| Case | 960 × 1128 | 480 × 564 |
+| Milieu des pieds dans la case | (480, 1080) | (240, 540) |
+| Hauteur en attente, cheveux compris | 1000 px | 500 px |
+| Largeur maximale en attente | 500 px | 250 px |
+| Marge minimale de chaque côté | 16 px | 8 px |
+
+`make_poses` réduit les originaux de moitié et utilise une palette commune aux deux camps
+pour chaque tenue. L’alpha reste indépendant de la palette. Le jeu charge les WebP de moins
+de 120 Ko directement, sans plan JSON.
+
+Pour régénérer uniquement les quatre portraits depuis la racine du dépôt, avec Pillow et NumPy
+installés dans l’environnement Python actif, exécuter
+
+```sh
+python3 -B - <<'PY'
+from tools.assets import SKINS, TEAMS, make_poses
+
+for skin in SKINS:
+    for team in TEAMS:
+        print(make_poses(skin, team))
+PY
+```
 
 ## Décors
 

@@ -4,6 +4,7 @@
     /tmp/v/bin/python tools/assets.py          # ffmpeg est nécessaire pour les sons
 
 - art/persos/<tenue>-<couleur>-<dos|face>.webp : planches de 40 cases de 320 × 320.
+- art/portraits/<tenue>-<couleur>.webp : 3 poses de 960 × 1128 pour les menus.
 - art/terrains/<map>-decor.webp : décor complet de 1380 × 2592, court compris.
 - art/sons : boucles à reprendre.
 """
@@ -130,24 +131,34 @@ def make_sheets(skin, facing):
     return f"{skin}-{facing} {width}×{height}"
 
 
-# Grandes images des menus : attente, victoire, déception. Pieds au point (240, 540).
-POSES = (0, 4, 38)
-POSE_CELL = (480, 564)
+# Attente, victoire, déception. La réduction par deux ramène les pieds à (240, 540).
+POSE_SIZE = (1440, 564)
 
 
 def make_poses(skin, team):
-    sheet = load_sheet(skin, team, "face")
-    out = Image.new("RGBA", (POSE_CELL[0] * len(POSES), POSE_CELL[1]))
-    for i, index in enumerate(POSES):
-        big = cell(sheet, index).resize((CELL * 2,) * 2, Image.BICUBIC)
-        # Agrandir adoucit les contours : on les resserre, couleurs et transparence.
-        big = big.filter(ImageFilter.UnsharpMask(radius=2.4, percent=130, threshold=2))
-        r, g, b, a = big.split()
-        a = a.point(lambda v: max(0, min(255, round((v - 128) * 1.8 + 128))))
-        big = Image.merge("RGBA", (r, g, b, a))
-        left, top = FOOT[0] * 2 - 240, FOOT[1] * 2 - 540
-        out.paste(big.crop((left, top, left + POSE_CELL[0], top + POSE_CELL[1])), (i * POSE_CELL[0], 0))
-    out.save(PUBLIC / f"sprites/skins/{skin}-{team}-pose.webp", quality=86, method=6)
+    # Une seule palette par tenue : les aplats restent nets, sans contamination entre
+    # les couleurs voisines, et les pixels hors tenue restent identiques dans les deux camps.
+    poses = {}
+    samples = Image.new("RGB", (POSE_SIZE[0], POSE_SIZE[1] * len(TEAMS)))
+    for i, color in enumerate(TEAMS):
+        path = ART / f"portraits/{skin}-{color}.webp"
+        with Image.open(path) as sheet:
+            if sheet.size != (2880, 1128) or sheet.mode != "RGBA":
+                raise ValueError(f"{path} : planche RGBA de 2880 × 1128 attendue")
+            poses[color] = sheet.resize(POSE_SIZE, Image.Resampling.BOX)
+            samples.paste(poses[color], (0, i * POSE_SIZE[1]))
+
+    palette = samples.quantize(colors=256)
+    pose = poses[team]
+    out = pose.convert("RGB").quantize(palette=palette, dither=Image.Dither.NONE)
+    # Conserve les trois teintes exactes du jeu malgré la réduction de palette.
+    colors = np.array(out.getpalette()).reshape(-1, 3)
+    for rgb in [(10, 14, 30), (255, 124, 14), (26, 134, 255)]:
+        colors[np.max(np.abs(colors - rgb), axis=1) <= 5] = rgb
+    out.putpalette(colors.flatten().tolist())
+    out = out.convert("RGB")
+    out.putalpha(pose.getchannel("A"))
+    out.save(PUBLIC / f"sprites/skins/{skin}-{team}-pose.webp", lossless=True, method=6)
     return f"{skin}-{team}-pose"
 
 
