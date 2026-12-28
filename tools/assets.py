@@ -28,14 +28,15 @@ MAPS = ("stade", "plage", "toits", "jungle", "banquise", "espace")
 # L'adversaire est loin : sa planche peut être plus petite.
 SCALE = {"dos": 1.0, "face": 0.8}
 
-# Course, images 8 à 11 : poussée puis appui, (case d'origine, taille), et les deux mêmes en miroir pour l'autre jambe.
+# Course, images 8 à 11 : poussée puis appui, (case d'origine, taille, décalage en x), et les deux mêmes en miroir
+# pour l'autre jambe. Le décalage met la tête au milieu de la case : sinon le miroir la fait balancer à chaque pas.
 # Les autres cases de course de l'original croisent les pieds. Les cases 8 et 12 sont dessinées trop grandes.
 RUN = {
-    ("classic", "dos"): [(13, 1), (19, 1)],
+    ("classic", "dos"): [(13, 1, -4), (19, 1, -25)],
     # Seules les cases avec la même queue de cheval.
-    ("retro", "dos"): [(12, .95), (8, .95)],
-    ("classic", "face"): [(13, 1), (8, .94)],
-    ("retro", "face"): [(13, 1), (8, .94)],
+    ("retro", "dos"): [(12, .95, 0), (8, .95, 0)],
+    ("classic", "face"): [(13, 1, -2), (8, .94, 0)],
+    ("retro", "face"): [(13, 1, -4), (8, .94, -4)],
 }
 # Les images 12 à 15 n'existent plus dans les planches du jeu.
 KEPT = [i for i in range(40) if i not in range(12, 16)]
@@ -46,13 +47,11 @@ def cell(sheet, index):
     return sheet.crop((x, y, x + CELL, y + CELL))
 
 
-def around_feet(image, scale):
-    """Redimensionne une case sans déplacer les pieds."""
-    if scale == 1:
-        return image
-    small = image.resize((round(CELL * scale),) * 2, Image.LANCZOS)
+def around_feet(image, scale, shift):
+    """Redimensionne une case autour des pieds, puis la décale de `shift` pixels vers la droite."""
+    small = image if scale == 1 else image.resize((round(CELL * scale),) * 2, Image.LANCZOS)
     out = Image.new("RGBA", (CELL, CELL))
-    out.paste(small, (round(FOOT[0] * (1 - scale)), round(FOOT[1] * (1 - scale))))
+    out.paste(small, (round(FOOT[0] * (1 - scale)) + shift, round(FOOT[1] * (1 - scale))))
     return out
 
 
@@ -84,7 +83,7 @@ def load_sheet(skin, team, facing):
 
 def frames_of(sheet, skin, facing):
     """Images du jeu, dans l'ordre de KEPT."""
-    run = [around_feet(cell(sheet, index), scale) for index, scale in RUN[skin, facing]]
+    run = [around_feet(cell(sheet, index), scale, shift) for index, scale, shift in RUN[skin, facing]]
     run += [image.transpose(Image.FLIP_LEFT_RIGHT) for image in run]
     return [run[i - 8] if i in range(8, 12) else cell(sheet, i) for i in KEPT]
 

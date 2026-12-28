@@ -53,6 +53,7 @@ court de dos. Les appuis et les frappes animent la silhouette autour de cet axe 
 
 L'outil refait la course (`RUN`) avec les seules cases où les jambes ne se croisent pas : poussée, appui, puis les
 deux mêmes en miroir pour l'autre jambe. Il réduit les cases 8 et 12, dessinées trop grandes.
+Il décale aussi chaque image pour garder la tête au même endroit pendant toute la course.
 
 ## Portraits des menus
 
